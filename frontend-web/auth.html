@@ -606,12 +606,12 @@
       </section>
     </main>
 
-    <script src="/embed-shell.js?v=207"></script>
+    <script src="../embed-shell.js?v=20261126-lines"></script>
     <script>
       const STORAGE_KEY = "selected-route-id";
       const FLOAT_POSITION_KEY = "route-float-position";
       const CHECK_STEPS = ["检测浏览器环境", "验证安全连接", "检查访问权限", "完成安全验证"];
-      // 线路只从站点根目录的 lines.json 读取，页面源码不保存业务域名。
+      // 线路从壳目录的 lines.json 读取，支持站点根和仓库子目录。
       const DEFAULT_ROUTES = [];
 
       let routes = DEFAULT_ROUTES;
@@ -759,7 +759,9 @@
 
       async function loadRoutes() {
         try {
-          const response = await fetch(`/lines.json?_=${Date.now()}`, { cache: "no-store" });
+          const configUrl = new URL("lines.json", window.Aomen28ShellRootHref);
+          configUrl.searchParams.set("_", Date.now());
+          const response = await fetch(configUrl.href, { cache: "no-store" });
           if (!response.ok) return DEFAULT_ROUTES;
           const loaded = normalizeRoutes(await response.json());
           return loaded.length ? loaded : DEFAULT_ROUTES;
@@ -811,27 +813,7 @@
       }
 
       function buildFrameUrl(routeUrl) {
-        const shellUrl = new URL(window.location.href);
-        const carryPath = shellUrl.pathname !== "/" && shellUrl.pathname !== "/index.html";
-        try {
-          const targetUrl = new URL(routeUrl, window.location.origin);
-          if (carryPath) {
-            const basePath = targetUrl.pathname.replace(/\/+$/, "");
-            const shellPath = shellUrl.pathname.startsWith("/") ? shellUrl.pathname : `/${shellUrl.pathname}`;
-            targetUrl.pathname = `${basePath}${shellPath}`.replace(/\/{2,}/g, "/");
-          }
-          if (!carryPath && targetUrl.pathname === "/") targetUrl.pathname = "/frontend-web/index.html";
-          const carriedKeys = new Set([...shellUrl.searchParams.keys()].filter(key => key !== "open"));
-          carriedKeys.forEach(key => targetUrl.searchParams.delete(key));
-          shellUrl.searchParams.forEach((value, key) => {
-            if (key !== "open") targetUrl.searchParams.append(key, value);
-          });
-          if (shellUrl.hash && !targetUrl.hash) targetUrl.hash = shellUrl.hash;
-          return targetUrl.toString();
-        } catch {
-          if (!shellUrl.search) return routeUrl;
-          return `${routeUrl}${routeUrl.includes("?") ? "&" : "?"}${shellUrl.search.slice(1)}`;
-        }
+        return window.aomen28BuildFrameUrl(routeUrl);
       }
 
       function clampFloatPosition(left, top) {

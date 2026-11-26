@@ -1,5 +1,23 @@
 (function (win) {
   "use strict";
+  const scriptUrl = new URL(win.document.currentScript.src);
+  if (scriptUrl.origin !== win.location.origin) throw new Error("壳脚本必须与入口同源");
+  const shellRoot = new URL("./", scriptUrl);
+  win.Aomen28ShellRootHref = shellRoot.href;
+  win.aomen28BuildFrameUrl = function (routeUrl, pageHref = win.location.href) {
+    const page = new URL(pageHref);
+    if (page.origin !== shellRoot.origin || !page.pathname.startsWith(shellRoot.pathname)) throw new Error("入口不在壳目录内");
+    if (!httpsOrigin(routeUrl)) throw new Error("线路必须使用 HTTPS");
+    const relativePath = page.pathname.slice(shellRoot.pathname.length);
+    const pagePath = !relativePath || relativePath === "index.html" ? "frontend-web/index.html" : relativePath;
+    const target = new URL(routeUrl);
+    target.pathname = target.pathname.replace(/\/+$/, "") + "/" + pagePath;
+    const keys = new Set([...page.searchParams.keys()].filter(key => key !== "open"));
+    keys.forEach(key => target.searchParams.delete(key));
+    page.searchParams.forEach((value, key) => { if (key !== "open") target.searchParams.append(key, value); });
+    if (page.hash) target.hash = page.hash;
+    return target.href;
+  };
   const PROTOCOL = "aomen28.embed.v1";
   const KEY = "aomen28.embed.session.v1";
   const valid = auth => auth && /^emb_[a-f0-9]{64}$/.test(auth.token || "")
